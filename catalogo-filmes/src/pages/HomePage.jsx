@@ -1,44 +1,69 @@
-import { Container, Row, Col } from 'react-bootstrap';
+import { useState, useEffect } from 'react';
+import { Container, Row, Col, Spinner, Alert } from 'react-bootstrap';
 import MovieCard from '../components/movies/MovieCard';
-import LoadingSpinner from '../components/common/LoadingSpinner';
-import ErrorMessage from '../components/common/ErrorMessage';
-import { useMovies } from '../hooks/useMovies';
-import InfiniteScroll from 'react-infinite-scroll-component';
+import freeMovieService from '../services/freeMovieService';
 
 const HomePage = () => {
-  const { movies, loading, error, hasMore, loadMore } = useMovies();
+  const [movies, setMovies] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  if (loading && movies.length === 0) {
-    return <LoadingSpinner message="Carregando filmes..." />;
+  useEffect(() => {
+    const loadMovies = async () => {
+      try {
+        setLoading(true);
+        const data = await freeMovieService.getPopular();
+        setMovies(data.results);
+        setError(null);
+      } catch (err) {
+        setError('Erro ao carregar filmes. Tente novamente.');
+        console.error(err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    loadMovies();
+  }, []);
+
+  if (loading) {
+    return (
+      <Container className="text-center py-5">
+        <Spinner animation="border" variant="primary" />
+        <p className="mt-3">Carregando filmes populares...</p>
+      </Container>
+    );
   }
 
   if (error) {
-    return <ErrorMessage message={error} onRetry={loadMore} />;
+    return (
+      <Container className="py-5">
+        <Alert variant="danger" className="text-center">
+          <Alert.Heading>Ops! Algo deu errado</Alert.Heading>
+          <p>{error}</p>
+        </Alert>
+      </Container>
+    );
   }
 
   return (
     <Container className="py-4">
-      <h1 className="mb-4">Filmes Populares</h1>
+      <h1 className="mb-4">
+        🎬 Filmes Populares
+        <small className="text-muted fs-6 ms-2">(via IMDb)</small>
+      </h1>
       
-      <InfiniteScroll
-        dataLength={movies.length}
-        next={loadMore}
-        hasMore={hasMore}
-        loader={<LoadingSpinner message="Carregando mais filmes..." />}
-        endMessage={
-          <p className="text-center text-muted mt-4">
-            🎬 Você já viu todos os filmes disponíveis!
-          </p>
-        }
-      >
+      {movies.length === 0 ? (
+        <p className="text-center text-muted">Nenhum filme encontrado.</p>
+      ) : (
         <Row xs={1} sm={2} md={3} lg={4} xl={5} className="g-4">
           {movies.map(movie => (
-            <Col key={movie.id}>
+            <Col key={movie['#IMDB_ID']}>
               <MovieCard movie={movie} />
             </Col>
           ))}
         </Row>
-      </InfiniteScroll>
+      )}
     </Container>
   );
 };
